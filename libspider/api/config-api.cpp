@@ -44,6 +44,7 @@ struct SpiderConfiguration {
     bool optimizeSRDAG_ = true;
     bool verbose_ = false;
     bool exportTrace_ = false;
+    bool traceDump_ = false;
     bool exportSRDAG_ = false;
     bool exportGantt_ = false;
     bool useSVGGanttExporter_ = false;
@@ -59,6 +60,14 @@ void spider::api::enableExportTrace() {
 
 void spider::api::disableExportTrace() {
     config_.exportTrace_ = false;
+}
+
+void spider::api::enableTraceDump() {
+    config_.traceDump_ = true;
+}
+
+void spider::api::disableTraceDump() {
+    config_.traceDump_ = false;
 }
 
 void spider::api::enableExportSRDAG() {
@@ -105,6 +114,10 @@ void spider::api::useSVGGanttExporter() {
 
 bool spider::api::exportTraceEnabled() {
     return config_.exportTrace_;
+}
+
+bool spider::api::traceDumpEnabled() {
+    return config_.traceDump_;
 }
 
 bool spider::api::exportSRDAGEnabled() {

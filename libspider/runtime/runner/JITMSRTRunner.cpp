@@ -257,7 +257,12 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
             communicator->pushTraceNotification(Notification{ NotificationType::TRACE_TASK, ix(), msgIx });
         }
     }
-
+    /* == Deallocate buffers (accounted as memory trace, same as the allocation above) == */
+    TraceMessage msgMemoryFree{ };
+    if (trace_) {
+        msgMemoryFree.taskIx_ = job.taskIx_;
+        msgMemoryFree.startTime_ = time::now();
+    }
     /* == Deallocate input buffers == */
     for (auto &fifo : job.fifos_->inputFifos()) {
         if (fifo.attribute_ == FifoAttribute::RW_OWN || fifo.attribute_ == FifoAttribute::R_MERGE) {
@@ -272,15 +277,31 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
             memoryInterface->deallocate(fifo.address_, fifo.size_);
         }
     }
+    if (trace_) {
+        msgMemoryFree.endTime_ = time::now();
+        auto *communicator = rt::platform()->communicator();
+        auto msgIx = communicator->push(msgMemoryFree, archi::platform()->getGRTIx());
+        communicator->pushTraceNotification(Notification{ NotificationType::TRACE_MEMORY, ix(), msgIx });
+    }
 
+    /* == Post-task synchronization + parameter feedback (accounted as sync trace) == */
+    TraceMessage msgSync{ };
+    if (trace_) {
+        msgSync.taskIx_ = job.taskIx_;
+        msgSync.startTime_ = time::now();
+    }
     /* == Notify other runtimes that need to know == */
     updateJobStamp(ix(), job.execIx_);
     sendJobStampNotification(job.synchronizationFlags_.get(), job.execIx_);
 
     /* == Send output parameters == */
     sendParameters(job.taskIx_, outputParams);
-
-    /* == Send traces == */
+    if (trace_) {
+        msgSync.endTime_ = time::now();
+        auto *communicator = rt::platform()->communicator();
+        auto msgIx = communicator->push(msgSync, archi::platform()->getGRTIx());
+        communicator->pushTraceNotification(Notification{ NotificationType::TRACE_SYNC, ix(), msgIx });
+    }
 }
 
 bool spider::JITMSRTRunner::isJobRunnable(const JobMessage &job) const {

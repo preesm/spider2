@@ -52,7 +52,9 @@
 #include <runtime/message/Notification.h>
 #include <archi/Platform.h>
 #include <api/runtime-api.h>
+#include <api/config-api.h>
 #include <graphs-tools/exporter/SRDAGDOTExporter.h>
+#include <cstdio>
 
 /* === Static variable === */
 
@@ -61,6 +63,7 @@ constexpr const char *SCHEDULE_TASK_COLOR = "#F22613";
 constexpr const char *TRANSFO_TASK_COLOR = "#F39C12";
 constexpr const char *PARAM_TASK_COLOR = "#5333ED";
 constexpr const char *MEMORY_TASK_COLOR = "#26A65B";
+constexpr const char *SYNC_TASK_COLOR = "#9B59B6";
 
 /* === Static function(s) definition === */
 
@@ -97,10 +100,20 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
     u64 applicationMinTime = UINT64_MAX;
     u64 applicationMaxTime = 0;
     u64 spiderTime = 0;
-    u64 applicationRealTime = 0;
+    u64 applicationUserTime = 0; /* == Summed actor (kernel) time across all PEs == */
 #ifndef _NO_BUILD_GANTT_EXPORTER
     auto ganttTasks = factory::vector<GanttTask>();
 #endif
+    /* == Optional raw CSV dump of every trace event (one row per event) == */
+    std::FILE *dumpFile = nullptr;
+    static u64 traceDumpIteration = 0;
+    if (api::traceDumpEnabled()) {
+        const bool firstIteration = (traceDumpIteration == 0);
+        dumpFile = std::fopen("./trace-dump.csv", firstIteration ? "w" : "a");
+        if (dumpFile && firstIteration) {
+            printer::fprintf(dumpFile, "iteration,pe,type,name,task_ix,start_ns,end_ns,duration_ns\n");
+        }
+    }
     /* == Get execution traces and update schedule info == */
     Notification notification;
     while (rt::platform()->communicator()->popTraceNotification(notification)) {
@@ -110,15 +123,16 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
         task.start_ = getTime(msg.startTime_, offset);
         task.end_ = getTime(msg.endTime_, offset);
         task.pe_ = notification.senderIx_;
+        /* == Every event (tasks AND spider phases) extends the wall-clock span == */
+        applicationMinTime = std::min(applicationMinTime, task.start_);
+        applicationMaxTime = std::max(applicationMaxTime, task.end_);
         switch (notification.type_) {
             case NotificationType::TRACE_TASK: {
                 const auto *schedTask = schedule->task(msg.taskIx_);
                 if (schedTask) {
                     task.name_ = schedTask->name();
                     task.color_ = VERTEX_TASK_COLOR;
-                    applicationMinTime = std::min(applicationMinTime, task.start_);
-                    applicationMaxTime = std::max(applicationMaxTime, task.end_);
-                    applicationRealTime += (task.end_ - task.start_);
+                    applicationUserTime += (task.end_ - task.start_);
                 }
             }
                 break;
@@ -142,33 +156,51 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
                 task.color_ = MEMORY_TASK_COLOR;
                 spiderTime += (task.end_ - task.start_);
                 break;
+            case NotificationType::TRACE_SYNC:
+                task.name_ = "sync";
+                task.color_ = SYNC_TASK_COLOR;
+                spiderTime += (task.end_ - task.start_);
+                break;
             default:
                 throwSpiderException("received unexpected notification type");
+        }
+        if (dumpFile) {
+            const auto *typeStr = notificationToString(notification.type_);
+            const auto rowName = task.name_.empty() ? std::string(typeStr) : task.name_;
+            printer::fprintf(dumpFile,
+                             "%" PRIu64 ",%zu,%s,%s,%zu,%" PRIu64 ",%" PRIu64 ",%" PRIu64 "\n",
+                             traceDumpIteration, task.pe_, typeStr, rowName.c_str(), msg.taskIx_,
+                             task.start_, task.end_, task.end_ - task.start_);
         }
 #ifndef _NO_BUILD_GANTT_EXPORTER
         ganttTasks.emplace_back(std::move(task));
 #endif
     }
+    if (dumpFile) {
+        std::fclose(dumpFile);
+        traceDumpIteration++;
+    }
 
     /* == Print exec time == */
-    const auto applicationUserTime = applicationMaxTime - applicationMinTime;
+    const auto applicationWallTime = (applicationMinTime != UINT64_MAX && applicationMaxTime >= applicationMinTime)
+                                     ? (applicationMaxTime - applicationMinTime) : u64{ 0 };
     log::info("Iteration execution information:\n");
-    log::info("    >> Application exec time (user): %" PRId64"\n", applicationUserTime);
-    log::info("    >> Application exec time (real): %" PRId64"\n", applicationRealTime);
-    log::info("    >> Spider runtime exec time:     %" PRId64"\n", spiderTime);
-    log::info("    >> Spider runtime overhead (user):  %f%%\n",
-              100. - 100. * ((static_cast<double>(applicationUserTime) - static_cast<double>(spiderTime)) /
-                             static_cast<double>(applicationUserTime)));
-    log::info("    >> Spider runtime overhead (real):  %f%%\n",
-              100. - 100. * ((static_cast<double>(applicationRealTime) - static_cast<double>(spiderTime)) /
-                             static_cast<double>(applicationRealTime)));
+    log::info("    >> Application exec time (real): %" PRId64" ns\n", applicationWallTime);
+    log::info("    >> Application exec time (user): %" PRId64" ns\n", applicationUserTime);
+    log::info("    >> Spider runtime exec time:     %" PRId64" ns\n", spiderTime);
+    log::info("    >> Spider runtime overhead (%% of wall-clock): %f%%\n",
+              applicationWallTime ? 100. * static_cast<double>(spiderTime) / static_cast<double>(applicationWallTime)
+                                  : 0.);
+    log::info("    >> Spider runtime overhead (%% of actor time): %f%%\n",
+              applicationUserTime ? 100. * static_cast<double>(spiderTime) / static_cast<double>(applicationUserTime)
+                                  : 0.);
 
     /* == Export the schedule == */
 #ifndef _NO_BUILD_GANTT_EXPORTER
     if (api::exportGanttEnabled()) {
         if (api::useSVGOverXMLGantt()) {
             SchedSVGGanttExporter exporter{ schedule };
-            exporter.printFromPath(path + ".svg");
+            exporter.printFromTasks(ganttTasks, path + ".svg");
         } else {
             SchedXMLGanttExporter exporter{ schedule };
             exporter.printFromTasks(ganttTasks, path + ".xml");

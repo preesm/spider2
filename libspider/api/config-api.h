@@ -54,6 +54,17 @@ namespace spider {
         void disableExportTrace();
 
         /**
+         * @brief Enable a per-iteration CSV dump of every raw execution trace (one row per trace event).
+         * @remark Requires execution traces to be enabled (@refitem enableExportTrace). Writes "./trace-dump.csv".
+         */
+        void enableTraceDump();
+
+        /**
+         * @brief Disable the CSV dump of raw execution traces (default behavior).
+         */
+        void disableTraceDump();
+
+        /**
          * @brief Enable the export of the SRDAG in Spider.
          * @remark default path is "./srdag.dot"
          */
@@ -107,6 +118,12 @@ namespace spider {
          * @return true if traces are enabled, false.
          */
         bool exportTraceEnabled();
+
+        /**
+         * @brief Get the trace-dump flag value.
+         * @return true if raw traces should be dumped to CSV, false else.
+         */
+        bool traceDumpEnabled();
 
         /**
          * @brief Get the export srdag flag value.

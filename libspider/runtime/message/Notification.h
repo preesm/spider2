@@ -60,7 +60,8 @@ namespace spider {
         TRACE_SCHEDULE,                 /*!< Signal that an execution trace of scheduling has been sent */
         TRACE_TRANSFO,                  /*!< Signal that an execution trace of transformation step has been sent */
         TRACE_PARAM,                    /*!< Signal that an execution trace of param resolution has been sent */
-        TRACE_MEMORY,                   /*!< Signal that an execution trace of memory alloc has been sent */
+        TRACE_MEMORY,                   /*!< Signal that an execution trace of memory alloc/free has been sent */
+        TRACE_SYNC,                     /*!< Signal that an execution trace of post-task synchronization has been sent */
         JOB_ADD,                        /*!< Signal LRT that a job is available in shared queue */
         JOB_CLEAR_QUEUE,                /*!< Signal LRT to clear its job queue (if LRT_REPEAT_ITERATION_EN, signal is ignored) */
         JOB_SENT_PARAM,                 /*!< Signal that LRT sent a ParameterMessage */
@@ -109,6 +110,8 @@ namespace spider {
                 return "TRACE_PARAM";
             case NotificationType::TRACE_MEMORY:
                 return "TRACE_MEMORY";
+            case NotificationType::TRACE_SYNC:
+                return "TRACE_SYNC";
             case NotificationType::JOB_ADD:
                 return "JOB_ADD";
             case NotificationType::JOB_CLEAR_QUEUE:
