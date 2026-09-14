@@ -95,10 +95,10 @@ namespace spider {
          * @return true if success, false if try_wait() failed.
          */
         inline bool try_pop(T &data) {
+            std::unique_lock<std::mutex> lock{ mutex_ };
             if (queue_.empty()) {
                 return false;
             }
-            std::unique_lock<std::mutex> lock{ mutex_ };
             data = std::move(static_cast<T>(queue_.front()));
             queue_.pop();
             return true;

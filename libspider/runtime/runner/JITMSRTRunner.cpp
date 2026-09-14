@@ -213,7 +213,7 @@ void spider::JITMSRTRunner::begin() {
     }
     const auto *platform = archi::platform();
     if (attachedPE_ != platform->spiderGRTPE()) {
-        run(true);
+        run(true);  // only non-GRT cores spin forever waiting for jobs
     }
 }
 

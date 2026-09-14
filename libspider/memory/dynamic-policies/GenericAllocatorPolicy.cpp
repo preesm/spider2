@@ -44,6 +44,7 @@ GenericAllocatorPolicy::GenericAllocatorPolicy(size_t alignment) : AbstractAlloc
 void *GenericAllocatorPolicy::allocate(size_t size) {
     if (!size) {
         lastAllocatedSize_ = 0;
+        throwSpiderException("malloc failure. requested size: %zu", size);
         return nullptr;
     }
     size = size + sizeof(uint64_t);

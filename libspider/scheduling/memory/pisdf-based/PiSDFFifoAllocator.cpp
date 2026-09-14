@@ -45,6 +45,9 @@
 #include <runtime/platform/RTPlatform.h>
 #include <runtime/communicator/RTCommunicator.h>
 #include <runtime-api.h>
+#include <archi/PE.h>
+#include <archi/Cluster.h>
+#include <archi/MemoryInterface.h>
 
 /* === Function(s) definition === */
 
@@ -62,14 +65,21 @@ void spider::sched::PiSDFFifoAllocator::updateDynamicBuffersCount() {
         const auto *edge = vertex->outputEdge(dynamicBuffers_[i].edgeIx_);
         const auto count = pisdf::detail::computeConsDependency(task->handler(), edge, dynamicBuffers_[i].firing_);
         if (count > 0) {
-            const auto sndIx = task->mappedLRT()->virtualIx();
-            const auto grtIx = archi::platform()->spiderGRTPE()->virtualIx();
+            //const auto sndIx = task->mappedLRT()->virtualIx();
+            //const auto grtIx = archi::platform()->spiderGRTPE()->virtualIx();
             const auto address = task->handler()->getEdgeAddress(edge, dynamicBuffers_[i].firing_);
-            auto addrNotifcation = Notification{ NotificationType::MEM_UPDATE_COUNT, grtIx, address };
-            auto countNotifcation = Notification{ NotificationType::MEM_UPDATE_COUNT, grtIx,
-                                                  static_cast<size_t>(count - 1) };
-            rt::platform()->communicator()->push(addrNotifcation, sndIx);
-            rt::platform()->communicator()->push(countNotifcation, sndIx);
+            //auto addrNotifcation = Notification{ NotificationType::MEM_UPDATE_COUNT, grtIx, address };
+            //auto countNotifcation = Notification{ NotificationType::MEM_UPDATE_COUNT, grtIx,
+            //                                      static_cast<size_t>(count - 1) };
+            //rt::platform()->communicator()->push(addrNotifcation, sndIx);
+            //rt::platform()->communicator()->push(countNotifcation, sndIx);
+	    /* == Apply synchronously, from this (scheduler) thread, before any consumer of this
+             *    buffer can be dispatched this pass. The previous async notification to the
+             *    producer's runner left a window where a real consumer's deallocate() could run
+             *    first, double-freeing the buffer once the top-up eventually landed --
+             *    MemoryInterface::update() is already mutex-protected and safe to call from any
+             *    thread, so there is no need to route this through the notification queue. == */
+            task->mappedLRT()->cluster()->memoryInterface()->update(address, static_cast<i32>(count - 1));
             spider::out_of_order_erase(dynamicBuffers_, i);
         } else {
             i++;

@@ -198,7 +198,7 @@ namespace spider {
     uint64_t Stats::makespan(size_t ix) const {
         /* == Here, we use the at method on the first vector to check the validity of PE value then we use
          * random access operator on second vector due to it being faster. == */
-        return startTimeArray_[ix] - endTimeArray_[ix];
+        return endTimeArray_[ix] - startTimeArray_[ix];
     }
 
     size_t Stats::jobCount(size_t ix) const {

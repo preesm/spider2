@@ -85,9 +85,9 @@ void spider::ThreadRTPlatform::createRunnerRessource(spider::RTRunner *runner) {
         return;
     }
     if (runner->attachedProcessingElement() != archi::platform()->spiderGRTPE()) {
-        threadArray_.at(runner->ix()) = make<spider::thread, StackID::RUNTIME>(RTRunner::start, runner);
+        threadArray_.at(runner->ix()) = make<spider::thread, StackID::RUNTIME>(RTRunner::start, runner);  // every NON-GRT PE gets its own thread
     } else {
-        RTRunner::start(runner);
+        RTRunner::start(runner);  // GRT PE runs on the CALLING (main) thread 
     }
 }
 

@@ -92,8 +92,8 @@ bool spider::PiSDFJITMSRuntime::staticExecute() {
         rt::platform()->sendEndIteration();
         TRACE_SCHEDULE_END();
         /* == Run and wait == */
-        rt::platform()->runner(grtIx)->run(false);
-        rt::platform()->waitForRunnersToFinish();
+        rt::platform()->runner(grtIx)->run(false);  // GRT now runs whatever jobs the mapper put on it, then returns
+        rt::platform()->waitForRunnersToFinish();   // then waits for the other cores to finish their jobs
         /* == Runners should reset their parameters == */
         rt::platform()->sendResetToRunners();
         if (api::exportTraceEnabled()) {
@@ -141,8 +141,8 @@ bool spider::PiSDFJITMSRuntime::dynamicExecute() {
         TraceMessage schedMsg{ };
         TRACE_SCHEDULE_START();
         /* == Send LRT_START_ITERATION notification == */
-        rt::platform()->sendStartIteration();
-        resourcesAllocator_->execute(graphHandler_.get());
+        rt::platform()->sendStartIteration(); // notifies LRT runners a new iteration begins
+        resourcesAllocator_->execute(graphHandler_.get()); // transform+schedule+map+alloc+launch pipeline
         /* == Send JOB_DELAY_BROADCAST_JOBSTAMP notification == */
         rt::platform()->sendDelayedBroadCastToRunners();
         /* == Send LRT_END_ITERATION notification == */
