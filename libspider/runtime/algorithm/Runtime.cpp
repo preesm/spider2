@@ -111,7 +111,7 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
         const bool firstIteration = (traceDumpIteration == 0);
         dumpFile = std::fopen("./trace-dump.csv", firstIteration ? "w" : "a");
         if (dumpFile && firstIteration) {
-            printer::fprintf(dumpFile, "iteration,pe,type,name,task_ix,start_ns,end_ns,duration_ns\n");
+            printer::fprintf(dumpFile, "iteration,pe,type,name,task_ix,start_ns,end_ns,duration_ns,wait_ns,compute_ns\n");
         }
     }
     /* == Get execution traces and update schedule info == */
@@ -167,10 +167,13 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
         if (dumpFile) {
             const auto *typeStr = notificationToString(notification.type_);
             const auto rowName = task.name_.empty() ? std::string(typeStr) : task.name_;
+            const auto duration = task.end_ - task.start_;
+            /* == A span can only be as blocked as it is long (clock reads bracket the acquisition) == */
+            const auto waitTime = std::min(msg.waitTime_, duration);
             printer::fprintf(dumpFile,
-                             "%" PRIu64 ",%zu,%s,%s,%zu,%" PRIu64 ",%" PRIu64 ",%" PRIu64 "\n",
+                             "%" PRIu64 ",%zu,%s,%s,%zu,%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 "\n",
                              traceDumpIteration, task.pe_, typeStr, rowName.c_str(), msg.taskIx_,
-                             task.start_, task.end_, task.end_ - task.start_);
+                             task.start_, task.end_, duration, waitTime, duration - waitTime);
         }
 #ifndef _NO_BUILD_GANTT_EXPORTER
         ganttTasks.emplace_back(std::move(task));
@@ -181,7 +184,10 @@ void spider::Runtime::useExecutionTraces(const sched::Schedule *schedule,
         traceDumpIteration++;
     }
 
-    /* == Print exec time == */
+    /* == Print exec time ==
+     * Naming follows the usual time(1) convention:
+     *   - "real" = wall-clock makespan = span from earliest to latest event, Spider phases included.
+     *   - "user" = summed actor (kernel) time across all PEs (held in applicationUserTime). */
     const auto applicationWallTime = (applicationMinTime != UINT64_MAX && applicationMaxTime >= applicationMinTime)
                                      ? (applicationMaxTime - applicationMinTime) : u64{ 0 };
     log::info("Iteration execution information:\n");

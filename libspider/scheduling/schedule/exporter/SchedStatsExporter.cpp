@@ -55,8 +55,8 @@ void spider::SchedStatsExporter::printFromFile(FILE *file) const {
     for (const auto &pe : archi::platform()->peArray()) {
         printer::fprintf(file, "PE #%zu\n", pe->virtualIx());
         printer::fprintf(file, "\t >> job count:          %zu\n", stats.jobCount(pe->virtualIx()));
-        printer::fprintf(file, "\t >> start time:         %zu\n", stats.endTime(pe->virtualIx()));
-        printer::fprintf(file, "\t >> end time:           %zu\n", stats.startTime(pe->virtualIx()));
+        printer::fprintf(file, "\t >> start time:         %zu\n", stats.startTime(pe->virtualIx()));
+        printer::fprintf(file, "\t >> end time:           %zu\n", stats.endTime(pe->virtualIx()));
         printer::fprintf(file, "\t >> load time:          %zu\n", stats.loadTime(pe->virtualIx()));
         printer::fprintf(file, "\t >> idle time:          %zu\n", stats.idleTime(pe->virtualIx()));
         printer::fprintf(file, "\t >> utilization factor: %f\n", stats.utilizationFactor(pe->virtualIx()));

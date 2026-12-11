@@ -38,6 +38,7 @@
 /* === Include(s) === */
 
 #include <mutex>
+#include <common/LockWait.h>
 #include <containers/queue.h>
 #include <containers/vector.h>
 
@@ -72,7 +73,7 @@ namespace spider {
          * @return Index of the item pushed in the queue (for latter retrieval).
          */
         inline size_t push(T value) {
-            std::lock_guard<std::mutex> lock{ mutex_ };
+            auto lock = lockwait::acquire(mutex_);
             auto index = getFreeIndex();
             if (index == SIZE_MAX) {
                 queue_.emplace_back(std::move(value));

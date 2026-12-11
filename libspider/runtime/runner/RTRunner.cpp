@@ -44,6 +44,7 @@
 #include <archi/PE.h>
 #include <containers/array_view.h>
 #include <api/config-api.h>
+#include <common/LockWait.h>
 
 /* === Define(s) === */
 
@@ -68,6 +69,8 @@ spider::RTRunner::RTRunner(PE *attachedPe, size_t runnerIx, i32 affinity) : jobQ
                                                                             affinity_{ affinity } {
     if (api::exportTraceEnabled()) {
         trace_ = true;
+        /* == Runners are all built before the LRT threads are spawned, so this write is race-free == */
+        lockwait::enabled() = true;
     }
 }
 

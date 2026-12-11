@@ -44,6 +44,7 @@
 #include <archi/Cluster.h>
 #include <archi/MemoryInterface.h>
 #include <api/config-api.h>
+#include <common/LockWait.h>
 
 /* === Define(s) === */
 
@@ -224,6 +225,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     TraceMessage msgMemory{ };
     if (trace_) {
         msgMemory.taskIx_ = job.taskIx_;
+        lockwait::reset();
         msgMemory.startTime_ = time::now();
     }
     /* == Create input buffers == */
@@ -236,6 +238,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     array<int64_t> outputParams{ static_cast<size_t>(job.nParamsOut_), 0, StackID::RUNTIME };
     if (trace_) {
         msgMemory.endTime_ = time::now();
+        msgMemory.waitTime_ = lockwait::accumulator();
         auto *communicator = rt::platform()->communicator();
         auto msgIx = communicator->push(msgMemory, archi::platform()->getGRTIx());
         communicator->pushTraceNotification(Notification{ NotificationType::TRACE_MEMORY, ix(), msgIx });
@@ -261,6 +264,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     TraceMessage msgMemoryFree{ };
     if (trace_) {
         msgMemoryFree.taskIx_ = job.taskIx_;
+        lockwait::reset();
         msgMemoryFree.startTime_ = time::now();
     }
     /* == Deallocate input buffers == */
@@ -279,6 +283,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     }
     if (trace_) {
         msgMemoryFree.endTime_ = time::now();
+        msgMemoryFree.waitTime_ = lockwait::accumulator();
         auto *communicator = rt::platform()->communicator();
         auto msgIx = communicator->push(msgMemoryFree, archi::platform()->getGRTIx());
         communicator->pushTraceNotification(Notification{ NotificationType::TRACE_MEMORY, ix(), msgIx });
@@ -288,6 +293,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     TraceMessage msgSync{ };
     if (trace_) {
         msgSync.taskIx_ = job.taskIx_;
+        lockwait::reset();
         msgSync.startTime_ = time::now();
     }
     /* == Notify other runtimes that need to know == */
@@ -298,6 +304,7 @@ void spider::JITMSRTRunner::runJob(const JobMessage &job) {
     sendParameters(job.taskIx_, outputParams);
     if (trace_) {
         msgSync.endTime_ = time::now();
+        msgSync.waitTime_ = lockwait::accumulator();
         auto *communicator = rt::platform()->communicator();
         auto msgIx = communicator->push(msgSync, archi::platform()->getGRTIx());
         communicator->pushTraceNotification(Notification{ NotificationType::TRACE_SYNC, ix(), msgIx });

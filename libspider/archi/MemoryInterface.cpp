@@ -36,6 +36,7 @@
 
 #include <archi/MemoryInterface.h>
 #include <common/Types.h>
+#include <common/LockWait.h>
 
 /* === Method(s) implementation === */
 
@@ -62,14 +63,14 @@ spider::MemoryInterface::~MemoryInterface() {
 }
 
 void *spider::MemoryInterface::read(uint64_t address, i32 count) {
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     auto *buffer = retrieveBuffer(address);
     buffer->count_ += count;
     return buffer->buffer_;
 }
 
 void spider::MemoryInterface::update(uint64_t address, i32 count) {
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     auto *buffer = retrieveBuffer(address);
     buffer->count_ += count;
 }
@@ -78,7 +79,7 @@ void *spider::MemoryInterface::allocate(uint64_t address, size_t size, i32 count
     if (!size) {
         return nullptr;
     }
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     if (log::enabled<log::MEMORY>()) {
         log::print<log::MEMORY>(log::yellow, "INFO", "PHYSICAL: [%p] allocating: %zu bytes at address %zu.\n", this,
                                 size,
@@ -104,7 +105,7 @@ void spider::MemoryInterface::deallocate(uint64_t virtualAddress, size_t size) {
     if (!size) {
         return;
     }
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     auto *buffer = retrieveBuffer(virtualAddress);
     buffer->count_ -= 1;
 #ifndef NDEBUG
@@ -126,12 +127,12 @@ void spider::MemoryInterface::deallocate(uint64_t virtualAddress, size_t size) {
 }
 
 void spider::MemoryInterface::clear() {
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     virtual2Phys_.clear();
 }
 
 void spider::MemoryInterface::collect() {
-    std::lock_guard<std::mutex> lockGuard{ lock_ };
+    auto lockGuard = lockwait::acquire(lock_);
     for (auto &elt : virtual2Phys_) {
         auto &buffer = elt.second;
         if (buffer.count_ < 0) {

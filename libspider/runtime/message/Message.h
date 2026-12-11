@@ -79,6 +79,7 @@ namespace spider {
         time::time_point startTime_ = time::max();  /*!< Start time of the job */
         time::time_point endTime_ = time::min();    /*!< End time of the job */
         size_t taskIx_ = SIZE_MAX;                  /*!< Ix of the task */
+        u64 waitTime_ = 0;                          /*!< Nanoseconds blocked on spider mutexes within the span */
     };
 }
 

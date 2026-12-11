@@ -38,6 +38,7 @@
 /* === Include(s) === */
 
 #include <containers/queue.h>
+#include <common/LockWait.h>
 #include <condition_variable>
 #include <mutex>
 
@@ -109,7 +110,7 @@ namespace spider {
          * @param data Pointer to the data to be pushed (call copy ctor of T)
          */
         inline void push(T data) {
-            std::unique_lock<std::mutex> lock{ mutex_ };
+            auto lock = lockwait::acquire(mutex_);
             queue_.push(std::move(data));
             lock.unlock();
             cond_.notify_one();
